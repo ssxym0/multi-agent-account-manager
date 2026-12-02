@@ -33,14 +33,28 @@ if xcrun simctl list runtimes 2>/dev/null | grep -qi 'iOS'; then
   HAS_IOS_RUNTIME=1
 fi
 
-python3 - "$ROOT_DIR/src-tauri/gen/apple/project.yml" "$HAS_IOS_RUNTIME" <<'PY'
+python3 - "$ROOT_DIR/src-tauri/gen/apple/project.yml" "$HAS_IOS_RUNTIME" "$ROOT_DIR/src-tauri/tauri.conf.json" <<'PY'
+import json
 import pathlib
+import re
 import sys
 
 path = pathlib.Path(sys.argv[1])
 has_runtime = sys.argv[2] == "1"
+app_version = json.loads(pathlib.Path(sys.argv[3]).read_text(encoding="utf-8"))["version"]
 text = path.read_text(encoding="utf-8")
 orig = text
+
+text = re.sub(
+    r"(?m)^(\s*CFBundleShortVersionString:\s*).*$",
+    rf'\1"{app_version}"',
+    text,
+)
+text = re.sub(
+    r"(?m)^(\s*CFBundleVersion:\s*).*$",
+    rf'\1"{app_version}"',
+    text,
+)
 
 if "- sdk: Network.framework" not in text:
     anchor = "      - sdk: WebKit.framework\n"
@@ -68,6 +82,12 @@ if "        NSCameraUsageDescription:" not in text:
     text = text.replace(
         "        NSLocalNetworkUsageDescription: 用于局域网多端加密同步账号与登录态\n",
         "        NSLocalNetworkUsageDescription: 用于局域网多端加密同步账号与登录态\n        NSCameraUsageDescription: 用于扫描局域网同步二维码，快速导入账号与登录态\n",
+        1,
+    )
+if "        NSMicrophoneUsageDescription:" not in text:
+    text = text.replace(
+        "        NSCameraUsageDescription: 用于扫描局域网同步二维码，快速导入账号与登录态\n",
+        "        NSCameraUsageDescription: 用于扫描局域网同步二维码，快速导入账号与登录态\n        NSMicrophoneUsageDescription: 用于在 AI 助手页面中进行实时语音对话\n",
         1,
     )
 if "        NSAppTransportSecurity:" not in text:
