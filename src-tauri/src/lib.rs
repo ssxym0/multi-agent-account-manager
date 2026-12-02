@@ -1,6 +1,12 @@
 mod group_transport;
 mod platform;
+mod protocol_client;
+mod protocol_cue;
+mod protocol_hark;
+mod protocol_muse;
+mod protocol_xiaodou;
 mod providers;
+mod proxy_bridge;
 mod session_manager;
 mod site_adapters;
 mod storage;
@@ -117,6 +123,350 @@ async fn import_account_cookies(
 }
 
 #[tauri::command]
+async fn start_cue_browser_login(
+  app: AppHandle,
+  mgr: State<'_, Arc<SessionManager>>,
+  webview: tauri::Webview,
+  uuid: String,
+) -> Result<ManagerSnapshot, String> {
+  if webview.label() != "manager" {
+    return Err("仅账号管理页可以发起 Cue 登录".to_string());
+  }
+  mgr.start_cue_browser_login(&app, &uuid).await
+}
+
+#[tauri::command]
+async fn import_cue_token_or_cookies(
+  app: AppHandle,
+  mgr: State<'_, Arc<SessionManager>>,
+  webview: tauri::Webview,
+  uuid: String,
+  raw_input: String,
+) -> Result<ManagerSnapshot, String> {
+  if webview.label() != "manager" {
+    return Err("仅账号管理页可以导入 Cue 凭据".to_string());
+  }
+  mgr.import_cue_token_or_cookies(&app, &uuid, &raw_input).await
+}
+
+#[tauri::command]
+async fn refresh_cue_account_status(
+  app: AppHandle,
+  mgr: State<'_, Arc<SessionManager>>,
+  uuid: String,
+) -> Result<ManagerSnapshot, String> {
+  mgr.refresh_cue_account_status(&app, &uuid).await
+}
+
+#[tauri::command]
+async fn logout_cue_account(
+  app: AppHandle,
+  mgr: State<'_, Arc<SessionManager>>,
+  uuid: String,
+) -> Result<ManagerSnapshot, String> {
+  mgr.logout_cue_account(&app, &uuid).await
+}
+
+#[tauri::command]
+async fn start_xiaodou_qr_login(
+  mgr: State<'_, Arc<SessionManager>>,
+  webview: tauri::Webview,
+  uuid: String,
+) -> Result<session_manager::XiaodouQrStartResult, String> {
+  if webview.label() != "manager" {
+    return Err("仅账号管理页可以发起小豆扫码登录".to_string());
+  }
+  mgr.start_xiaodou_qr_login(&uuid).await
+}
+
+#[tauri::command]
+async fn poll_xiaodou_qr_login(
+  app: AppHandle,
+  mgr: State<'_, Arc<SessionManager>>,
+  webview: tauri::Webview,
+  uuid: String,
+  token: String,
+) -> Result<session_manager::XiaodouQrPollResult, String> {
+  if webview.label() != "manager" {
+    return Err("仅账号管理页可以轮询小豆扫码状态".to_string());
+  }
+  mgr.poll_xiaodou_qr_login(&app, &uuid, &token).await
+}
+
+#[tauri::command]
+async fn logout_xiaodou_account(
+  app: AppHandle,
+  mgr: State<'_, Arc<SessionManager>>,
+  webview: tauri::Webview,
+  uuid: String,
+) -> Result<ManagerSnapshot, String> {
+  if webview.label() != "manager" {
+    return Err("仅账号管理页可以退出小豆账号".to_string());
+  }
+  mgr.logout_xiaodou_account(&app, &uuid).await
+}
+
+#[tauri::command]
+async fn send_xiaodou_sms_code(
+  mgr: State<'_, Arc<SessionManager>>,
+  webview: tauri::Webview,
+  uuid: String,
+  mobile: String,
+) -> Result<session_manager::XiaodouSmsSendResponse, String> {
+  if webview.label() != "manager" {
+    return Err("仅账号管理页可以发送小豆短信验证码".to_string());
+  }
+  mgr.send_xiaodou_sms_code(&uuid, &mobile).await
+}
+
+#[tauri::command]
+async fn login_xiaodou_sms_code(
+  app: AppHandle,
+  mgr: State<'_, Arc<SessionManager>>,
+  webview: tauri::Webview,
+  uuid: String,
+  mobile: String,
+  code: String,
+) -> Result<ManagerSnapshot, String> {
+  if webview.label() != "manager" {
+    return Err("仅账号管理页可以登录小豆账号".to_string());
+  }
+  mgr.login_xiaodou_sms_code(&app, &uuid, &mobile, &code).await
+}
+
+#[tauri::command]
+async fn open_xiaodou_sso_login(
+  app: AppHandle,
+  mgr: State<'_, Arc<SessionManager>>,
+  webview: tauri::Webview,
+  uuid: String,
+) -> Result<ManagerSnapshot, String> {
+  if webview.label() != "manager" {
+    return Err("仅账号管理页可以打开小豆认证窗口".to_string());
+  }
+  mgr.open_xiaodou_sso_login(&app, &uuid).await
+}
+
+#[tauri::command]
+async fn check_xiaodou_login_status(
+  app: AppHandle,
+  mgr: State<'_, Arc<SessionManager>>,
+  webview: tauri::Webview,
+  uuid: String,
+) -> Result<ManagerSnapshot, String> {
+  if webview.label() != "manager" {
+    return Err("仅账号管理页可以同步小豆登录态".to_string());
+  }
+  mgr.check_xiaodou_login_status(&app, &uuid).await
+}
+
+#[tauri::command]
+async fn cancel_cue_browser_waiting(
+  app: AppHandle,
+  mgr: State<'_, Arc<SessionManager>>,
+  webview: tauri::Webview,
+  uuid: String,
+) -> Result<ManagerSnapshot, String> {
+  if webview.label() != "manager" {
+    return Err("仅账号管理页可以取消浏览器等待".to_string());
+  }
+  mgr.cancel_cue_browser_waiting(&app, &uuid).await
+}
+
+#[tauri::command]
+async fn reopen_hark_browser_login(
+  app: AppHandle,
+  mgr: State<'_, Arc<SessionManager>>,
+  webview: tauri::Webview,
+  uuid: String,
+) -> Result<ManagerSnapshot, String> {
+  if webview.label() != "manager" {
+    return Err("仅账号管理页可以拉起 Hark 登录".to_string());
+  }
+  mgr.reopen_hark_browser_login(&app, &uuid).await
+}
+
+#[tauri::command]
+async fn cancel_hark_browser_waiting(
+  app: AppHandle,
+  mgr: State<'_, Arc<SessionManager>>,
+  webview: tauri::Webview,
+  uuid: String,
+) -> Result<ManagerSnapshot, String> {
+  if webview.label() != "manager" {
+    return Err("仅账号管理页可以取消浏览器等待".to_string());
+  }
+  mgr.cancel_hark_browser_waiting(&app, &uuid).await
+}
+
+#[tauri::command]
+async fn send_cue_direct_message(
+  app: AppHandle,
+  mgr: State<'_, Arc<SessionManager>>,
+  webview: tauri::Webview,
+  uuid: String,
+  content: String,
+) -> Result<ManagerSnapshot, String> {
+  if webview.label() != "manager" {
+    return Err("仅账号管理页可以发送 Cue 单聊消息".to_string());
+  }
+  mgr.send_cue_direct_message(&app, &uuid, &content).await
+}
+
+#[tauri::command]
+async fn clear_cue_direct_chat(
+  app: AppHandle,
+  mgr: State<'_, Arc<SessionManager>>,
+  webview: tauri::Webview,
+  uuid: String,
+) -> Result<ManagerSnapshot, String> {
+  if webview.label() != "manager" {
+    return Err("仅账号管理页可以开启 Cue 新对话".to_string());
+  }
+  mgr.clear_cue_direct_chat(&app, &uuid).await
+}
+
+#[tauri::command]
+async fn set_account_lightweight_chat(
+  app: AppHandle,
+  mgr: State<'_, Arc<SessionManager>>,
+  webview: tauri::Webview,
+  provider_id: String,
+  uuid: String,
+  enabled: bool,
+) -> Result<ManagerSnapshot, String> {
+  if webview.label() != "manager" {
+    return Err("仅账号管理页可以切换轻量单聊模式".to_string());
+  }
+  mgr
+    .set_account_lightweight_chat(&app, &provider_id, &uuid, enabled)
+    .await
+}
+
+#[tauri::command]
+async fn send_direct_message(
+  app: AppHandle,
+  mgr: State<'_, Arc<SessionManager>>,
+  webview: tauri::Webview,
+  provider_id: String,
+  uuid: String,
+  content: String,
+  attachments: Option<Vec<crate::protocol_client::DirectUploadAttachment>>,
+) -> Result<ManagerSnapshot, String> {
+  if webview.label() != "manager" {
+    return Err("仅账号管理页可以发送单聊消息".to_string());
+  }
+  mgr
+    .send_direct_message(&app, &provider_id, &uuid, &content, attachments)
+    .await
+}
+
+#[tauri::command]
+async fn resolve_direct_approval(
+  app: AppHandle,
+  mgr: State<'_, Arc<SessionManager>>,
+  webview: tauri::Webview,
+  provider_id: String,
+  uuid: String,
+  msg_id: String,
+  decision: String,
+) -> Result<ManagerSnapshot, String> {
+  if webview.label() != "manager" {
+    return Err("仅账号管理页可以处理单聊授权".to_string());
+  }
+  mgr
+    .resolve_direct_approval(&app, &provider_id, &uuid, &msg_id, &decision)
+    .await
+}
+
+#[tauri::command]
+async fn clear_direct_chat(
+  app: AppHandle,
+  mgr: State<'_, Arc<SessionManager>>,
+  webview: tauri::Webview,
+  provider_id: String,
+  uuid: String,
+) -> Result<ManagerSnapshot, String> {
+  if webview.label() != "manager" {
+    return Err("仅账号管理页可以开启新对话".to_string());
+  }
+  mgr.clear_direct_chat(&app, &provider_id, &uuid).await
+}
+
+#[tauri::command]
+async fn cancel_direct_message(
+  app: AppHandle,
+  mgr: State<'_, Arc<SessionManager>>,
+  webview: tauri::Webview,
+  provider_id: String,
+  uuid: String,
+  msg_id: String,
+) -> Result<ManagerSnapshot, String> {
+  if webview.label() != "manager" {
+    return Err("仅账号管理页可以停止单聊回复".to_string());
+  }
+  mgr
+    .cancel_direct_message(&app, &provider_id, &uuid, &msg_id)
+    .await
+}
+
+#[tauri::command]
+async fn retry_direct_message(
+  app: AppHandle,
+  mgr: State<'_, Arc<SessionManager>>,
+  webview: tauri::Webview,
+  provider_id: String,
+  uuid: String,
+  msg_id: String,
+) -> Result<ManagerSnapshot, String> {
+  if webview.label() != "manager" {
+    return Err("仅账号管理页可以重试单聊回复".to_string());
+  }
+  mgr
+    .retry_direct_message(&app, &provider_id, &uuid, &msg_id)
+    .await
+}
+
+#[tauri::command]
+async fn export_chat_markdown(
+  app: AppHandle,
+  mgr: State<'_, Arc<SessionManager>>,
+  webview: tauri::Webview,
+  filename: String,
+  content: String,
+) -> Result<session_manager::ExportChatMarkdownResponse, String> {
+  if webview.label() != "manager" {
+    return Err("仅账号管理页可以导出对话记录".to_string());
+  }
+  mgr.export_chat_markdown(&app, &filename, &content).await
+}
+
+#[tauri::command]
+async fn set_protocol_capture_enabled(
+  app: AppHandle,
+  mgr: State<'_, Arc<SessionManager>>,
+  webview: tauri::Webview,
+  enabled: bool,
+) -> Result<ManagerSnapshot, String> {
+  if webview.label() != "manager" {
+    return Err("仅账号管理页可以切换协议抓包诊断".to_string());
+  }
+  mgr.set_protocol_capture_enabled(&app, enabled).await
+}
+
+#[tauri::command]
+async fn export_protocol_capture(
+  app: AppHandle,
+  mgr: State<'_, Arc<SessionManager>>,
+  webview: tauri::Webview,
+) -> Result<session_manager::ExportProtocolCaptureResponse, String> {
+  if webview.label() != "manager" {
+    return Err("仅账号管理页可以导出协议抓包日志".to_string());
+  }
+  mgr.export_protocol_capture(&app).await
+}
+
+#[tauri::command]
 async fn remove_account(
   app: AppHandle,
   mgr: State<'_, Arc<SessionManager>>,
@@ -171,6 +521,38 @@ async fn set_modal_active(
 }
 
 #[tauri::command]
+async fn set_desktop_drawer_open(
+  app: AppHandle,
+  mgr: State<'_, Arc<SessionManager>>,
+  open: bool,
+) -> Result<(), String> {
+  mgr.set_desktop_drawer_open(&app, open).await
+}
+
+#[tauri::command]
+async fn set_desktop_left_pane_width(
+  app: AppHandle,
+  mgr: State<'_, Arc<SessionManager>>,
+  width: f64,
+) -> Result<(), String> {
+  mgr.set_desktop_left_pane_width(&app, width).await
+}
+
+#[tauri::command]
+async fn set_app_theme(
+  app: AppHandle,
+  mgr: State<'_, Arc<SessionManager>>,
+  webview: tauri::Webview,
+  mode: String,
+  effective_dark: bool,
+) -> Result<(), String> {
+  if webview.label() != "manager" {
+    return Err("仅账号管理页可以切换应用主题".to_string());
+  }
+  mgr.set_app_theme(&app, &mode, effective_dark).await
+}
+
+#[tauri::command]
 async fn open_official_site(
   app: AppHandle,
   mgr: State<'_, Arc<SessionManager>>,
@@ -216,6 +598,63 @@ async fn test_account_proxy(
 }
 
 #[tauri::command]
+async fn save_proxy_pool(
+  app: AppHandle,
+  mgr: State<'_, Arc<SessionManager>>,
+  webview: tauri::Webview,
+  id: Option<String>,
+  name: String,
+  raw_proxies: Vec<String>,
+  timezone: Option<String>,
+  account_keys: Vec<AccountKey>,
+) -> Result<ManagerSnapshot, String> {
+  if webview.label() != "manager" {
+    return Err("仅账号管理页可以配置代理池".to_string());
+  }
+  mgr
+    .save_proxy_pool(&app, id.as_deref(), &name, &raw_proxies, timezone.as_deref(), &account_keys)
+    .await
+}
+
+#[tauri::command]
+async fn delete_proxy_pool(
+  app: AppHandle,
+  mgr: State<'_, Arc<SessionManager>>,
+  webview: tauri::Webview,
+  pool_id: String,
+) -> Result<ManagerSnapshot, String> {
+  if webview.label() != "manager" {
+    return Err("仅账号管理页可以删除代理池".to_string());
+  }
+  mgr.delete_proxy_pool(&app, &pool_id).await
+}
+
+#[tauri::command]
+async fn test_proxy_pool(
+  mgr: State<'_, Arc<SessionManager>>,
+  webview: tauri::Webview,
+  provider_id: String,
+  raw_proxies: Vec<String>,
+) -> Result<Vec<session_manager::ProxyPoolNodeTestResult>, String> {
+  if webview.label() != "manager" {
+    return Err("仅账号管理页可以测速代理池".to_string());
+  }
+  mgr.test_proxy_pool(&provider_id, &raw_proxies).await
+}
+
+#[tauri::command]
+async fn check_accounts_proxy_health(
+  mgr: State<'_, Arc<SessionManager>>,
+  webview: tauri::Webview,
+  provider_id: String,
+) -> Result<Vec<session_manager::AccountProxyHealthResult>, String> {
+  if webview.label() != "manager" {
+    return Err("仅账号管理页可以检测代理延迟".to_string());
+  }
+  mgr.check_accounts_proxy_health(&provider_id).await
+}
+
+#[tauri::command]
 async fn reload_account(
   app: AppHandle,
   mgr: State<'_, Arc<SessionManager>>,
@@ -253,6 +692,7 @@ async fn update_app_settings(
   auto_approve: Option<bool>,
   isolate_same_proxy_keep_alive: Option<bool>,
   silent_sync_interval_mins: Option<u16>,
+  enable_protocol_transport: Option<bool>,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
     return Err("仅账号管理页可以修改应用设置".to_string());
@@ -265,6 +705,7 @@ async fn update_app_settings(
       auto_approve,
       isolate_same_proxy_keep_alive,
       silent_sync_interval_mins,
+      enable_protocol_transport,
     )
     .await
 }
@@ -741,8 +1182,125 @@ async fn open_external_url(app: AppHandle, url: String) -> Result<(), String> {
   updater::open_external_url(&app, &url).await
 }
 
+#[tauri::command]
+async fn get_community_qr(force: Option<bool>) -> Result<updater::CommunityQrInfo, String> {
+  updater::fetch_community_qr(force.unwrap_or(false)).await
+}
+
+#[tauri::command]
+async fn window_control(
+  app: AppHandle,
+  webview: tauri::Webview,
+  action: String,
+) -> Result<(), String> {
+  if webview.label() != "manager" {
+    return Err("仅账号管理页可以控制主窗口".to_string());
+  }
+  #[cfg(desktop)]
+  {
+    let Some(win) = app.get_window("main") else {
+      return Ok(());
+    };
+    match action.as_str() {
+      "start_dragging" => {
+        win.start_dragging().map_err(|e| format!("窗口拖拽失败: {e}"))?;
+      }
+      "minimize" => {
+        win.minimize().map_err(|e| format!("最小化失败: {e}"))?;
+      }
+      "toggle_maximize" => {
+        let max = win.is_maximized().unwrap_or(false);
+        if max {
+          win.unmaximize().map_err(|e| format!("还原窗口失败: {e}"))?;
+        } else {
+          win.maximize().map_err(|e| format!("最大化失败: {e}"))?;
+        }
+      }
+      "close" => {
+        win.close().map_err(|e| format!("关闭窗口失败: {e}"))?;
+      }
+      _ => {}
+    }
+  }
+  #[cfg(not(desktop))]
+  let _ = (app, action);
+  Ok(())
+}
+
+#[cfg(desktop)]
+fn resolve_default_app_data_dir() -> Option<std::path::PathBuf> {
+  #[cfg(target_os = "macos")]
+  {
+    return std::env::var_os("HOME").map(|home| {
+      std::path::PathBuf::from(home)
+        .join("Library")
+        .join("Application Support")
+        .join("com.ldjx.accountmanager")
+    });
+  }
+  #[cfg(windows)]
+  {
+    return std::env::var_os("APPDATA")
+      .map(|appdata| std::path::PathBuf::from(appdata).join("com.ldjx.accountmanager"));
+  }
+  #[cfg(all(not(target_os = "macos"), not(windows)))]
+  {
+    if let Some(xdg) = std::env::var_os("XDG_DATA_HOME").filter(|v| !v.is_empty()) {
+      return Some(std::path::PathBuf::from(xdg).join("com.ldjx.accountmanager"));
+    }
+    std::env::var_os("HOME").map(|home| {
+      std::path::PathBuf::from(home)
+        .join(".local")
+        .join("share")
+        .join("com.ldjx.accountmanager")
+    })
+  }
+}
+
+#[cfg(desktop)]
+fn try_forward_cue_callback_from_cli() -> bool {
+  use std::io::Write;
+
+  let mut args = std::env::args().skip(1);
+  let mut callback_url: Option<String> = None;
+  while let Some(arg) = args.next() {
+    if arg == "--cue-callback" {
+      callback_url = args.next();
+      break;
+    }
+  }
+  let Some(raw_url) = callback_url else {
+    return false;
+  };
+  let Some(app_data_dir) = resolve_default_app_data_dir() else {
+    return true;
+  };
+  let Ok(port_raw) = std::fs::read_to_string(app_data_dir.join("cue-callback-port")) else {
+    return true;
+  };
+  let Ok(port) = port_raw.trim().parse::<u16>() else {
+    return true;
+  };
+  let query = url::form_urlencoded::Serializer::new(String::new())
+    .append_pair("url", &raw_url)
+    .finish();
+  if let Ok(mut stream) = std::net::TcpStream::connect(("127.0.0.1", port)) {
+    let req = format!(
+      "GET /cue-callback?{query} HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n"
+    );
+    let _ = stream.write_all(req.as_bytes());
+    let _ = stream.flush();
+  }
+  true
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+  #[cfg(desktop)]
+  if try_forward_cue_callback_from_cli() {
+    return;
+  }
+
   let builder = tauri::Builder::default();
 
   #[cfg(desktop)]
@@ -795,11 +1353,17 @@ pub fn run() {
           })
           .build(app)?;
 
-        let main_window = tauri::window::WindowBuilder::new(app, "main")
+        let main_window_builder = tauri::window::WindowBuilder::new(app, "main")
           .title(APP_TITLE)
           .inner_size(1240.0, 800.0)
-          .min_inner_size(760.0, 520.0)
-          .build()?;
+          .min_inner_size(760.0, 520.0);
+        #[cfg(target_os = "macos")]
+        let main_window_builder = main_window_builder
+          .title_bar_style(tauri::TitleBarStyle::Overlay)
+          .hidden_title(true);
+        #[cfg(windows)]
+        let main_window_builder = main_window_builder.decorations(false);
+        let main_window = main_window_builder.build()?;
 
         let manager_builder =
           tauri::webview::WebviewBuilder::new("manager", tauri::WebviewUrl::App("index.html".into()))
@@ -862,6 +1426,17 @@ pub fn run() {
 
       let app_for_boot = app.handle().clone();
       let mgr_for_boot = Arc::clone(&session_mgr);
+      #[cfg(desktop)]
+      if matches!(
+        std::env::var("MAAM_PROTOCOL_SMOKE_TEST").as_deref(),
+        Ok("1") | Ok("cue")
+      ) {
+        let app_smoke = app.handle().clone();
+        let mgr_smoke = Arc::clone(&session_mgr);
+        tauri::async_runtime::spawn(async move {
+          mgr_smoke.run_protocol_smoke_test(&app_smoke).await;
+        });
+      }
       tauri::async_runtime::spawn(async move {
         mgr_for_boot.run_startup_tasks(&app_for_boot).await;
       });
@@ -874,8 +1449,37 @@ pub fn run() {
       add_account,
       rename_account,
       test_account_proxy,
+      save_proxy_pool,
+      delete_proxy_pool,
+      test_proxy_pool,
+      check_accounts_proxy_health,
       copy_account_cookie,
       import_account_cookies,
+      start_cue_browser_login,
+      import_cue_token_or_cookies,
+      refresh_cue_account_status,
+      logout_cue_account,
+      start_xiaodou_qr_login,
+      poll_xiaodou_qr_login,
+      logout_xiaodou_account,
+      send_xiaodou_sms_code,
+      login_xiaodou_sms_code,
+      open_xiaodou_sso_login,
+      check_xiaodou_login_status,
+      cancel_cue_browser_waiting,
+      reopen_hark_browser_login,
+      cancel_hark_browser_waiting,
+      send_cue_direct_message,
+      clear_cue_direct_chat,
+      set_account_lightweight_chat,
+      send_direct_message,
+      resolve_direct_approval,
+      clear_direct_chat,
+      cancel_direct_message,
+      retry_direct_message,
+      export_chat_markdown,
+      set_protocol_capture_enabled,
+      export_protocol_capture,
       remove_account,
       reorder_accounts,
       reload_account,
@@ -883,6 +1487,9 @@ pub fn run() {
       reveal_downloaded_file,
       switch_account,
       set_modal_active,
+      set_desktop_drawer_open,
+      set_desktop_left_pane_width,
+      set_app_theme,
       open_official_site,
       resolve_uuid_conflict,
       dismiss_notice,
@@ -908,6 +1515,8 @@ pub fn run() {
       reset_site_adapter_overrides,
       check_for_updates,
       download_and_install_update,
+      get_community_qr,
+      window_control,
       open_external_url,
       export_sync_bundle,
       import_sync_bundle,
